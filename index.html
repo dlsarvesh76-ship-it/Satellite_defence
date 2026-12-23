@@ -1,0 +1,879 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="theme-color" content="#07141b">
+	<title>Satellite Defense</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			--ink: #e7f2ef;
+			--muted: #8ca3a6;
+			--line: rgba(167, 206, 201, .14);
+			--panel: rgba(12, 28, 35, .9);
+			--teal: #67e5c4;
+			--amber: #f5bd70;
+			--red: #fb7779;
+			--font: "Bahnschrift", "Trebuchet MS", sans-serif;
+		}
+		* { box-sizing: border-box; }
+		body {
+			min-width: 320px;
+			min-height: 100vh;
+			margin: 0;
+			color: var(--ink);
+			background: #071116;
+			font: 14px/1.45 var(--font);
+			letter-spacing: 0;
+		}
+		button { font: inherit; letter-spacing: 0; }
+		.app { min-height: 100vh; display: flex; flex-direction: column; }
+		.topbar {
+			min-height: 72px;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 20px;
+			padding: 12px clamp(16px, 3vw, 42px);
+			background: #0a191f;
+			border-bottom: 1px solid var(--line);
+		}
+		.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+		.brand-mark {
+			display: grid; width: 38px; height: 38px; flex: 0 0 auto; place-items: center;
+			border: 1px solid rgba(103,229,196,.46); border-radius: 50%; color: var(--teal);
+			box-shadow: inset 0 0 18px rgba(103,229,196,.12), 0 0 18px rgba(103,229,196,.08);
+		}
+		.brand-mark svg { width: 23px; height: 23px; }
+		.brand h1 { margin: 0; font-size: 15px; line-height: 1.15; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; }
+		.brand p { margin: 4px 0 0; color: var(--muted); font-size: 11px; letter-spacing: .5px; }
+		.top-meta { display: flex; align-items: center; gap: clamp(12px, 2.5vw, 30px); }
+		.meta-item { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .8px; white-space: nowrap; }
+		.meta-item strong { color: var(--ink); font-size: 14px; letter-spacing: .2px; }
+		.status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 10px var(--teal); }
+		.layout {
+			width: min(1540px, 100%); flex: 1; align-self: center;
+			display: grid; grid-template-columns: minmax(0, 1fr) 286px;
+			gap: 15px; padding: 18px clamp(12px, 2vw, 28px) 20px;
+		}
+		.main-column { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+		.stats {
+			display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+			border: 1px solid var(--line); background: rgba(10,25,31,.78);
+		}
+		.stat { min-width: 0; padding: 12px 16px; border-right: 1px solid var(--line); }
+		.stat:last-child { border-right: 0; }
+		.stat-label { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 1px; }
+		.stat-value { display: flex; align-items: baseline; gap: 5px; margin-top: 3px; font-size: 21px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+		.stat-value small { color: var(--muted); font-size: 11px; }
+		.health-track { height: 3px; margin-top: 8px; overflow: hidden; background: rgba(255,255,255,.09); }
+		.health-fill { width: 100%; height: 100%; background: var(--teal); transition: width .25s ease, background .25s ease; }
+		.arena {
+			position: relative; flex: 1; min-height: 400px; overflow: hidden;
+			border: 1px solid rgba(135,191,187,.23);
+			background: radial-gradient(ellipse at 50% 49%, #10242b 0%, #09171e 54%, #071218 100%);
+		}
+		.arena::after { position: absolute; inset: 0; z-index: 1; pointer-events: none; content: ""; background: linear-gradient(180deg,rgba(4,12,16,.22),transparent 16%,transparent 80%,rgba(4,12,16,.34)); }
+		canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+		.arena-label {
+			position: absolute; z-index: 2; top: 14px; left: 16px; display: flex; align-items: center; gap: 8px;
+			color: #b7cecd; font-size: 10px; letter-spacing: 1.1px; text-transform: uppercase; pointer-events: none;
+		}
+		.arena-label::before { width: 6px; height: 6px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 9px var(--teal); content: ""; }
+		.arena-coords { position: absolute; z-index: 2; right: 16px; top: 14px; color: rgba(160,190,190,.48); font: 10px/1.4 "Consolas", monospace; pointer-events: none; }
+		.arena-footer { position: absolute; z-index: 2; bottom: 12px; left: 16px; right: 16px; display: flex; justify-content: space-between; gap: 12px; color: rgba(170,196,195,.62); font: 10px/1.4 "Consolas", monospace; pointer-events: none; }
+		.sidebar { display: flex; flex-direction: column; gap: 12px; }
+		.panel { border: 1px solid var(--line); background: var(--panel); }
+		.panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 13px 15px; border-bottom: 1px solid var(--line); }
+		.panel-head h2 { margin: 0; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+		.eyebrow { color: var(--muted); font-size: 10px; letter-spacing: .4px; }
+		.sat-list { display: flex; flex-direction: column; }
+		.sat-row {
+			width: 100%; display: grid; grid-template-columns: 28px minmax(0,1fr) auto; align-items: center;
+			gap: 9px; padding: 11px 13px; border: 0; border-bottom: 1px solid rgba(167,206,201,.09);
+			color: var(--ink); text-align: left; background: transparent; cursor: pointer; transition: background .15s ease;
+		}
+		.sat-row:last-child { border-bottom: 0; }
+		.sat-row:hover, .sat-row.selected { background: rgba(103,229,196,.075); }
+		.sat-row.selected { box-shadow: inset 2px 0 var(--teal); }
+		.sat-icon { display: grid; width: 26px; height: 26px; place-items: center; border: 1px solid rgba(156,194,190,.25); border-radius: 50%; color: #a9c8c4; font: 10px "Consolas", monospace; }
+		.sat-row.selected .sat-icon { border-color: var(--teal); color: var(--teal); }
+		.sat-info { min-width: 0; }
+		.sat-name { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+		.sat-health { height: 3px; margin-top: 6px; background: rgba(255,255,255,.09); }
+		.sat-health span { display: block; width: 100%; height: 100%; background: var(--teal); transition: width .2s ease, background .2s ease; }
+		.sat-energy { color: var(--muted); font: 10px "Consolas", monospace; white-space: nowrap; }
+		.sat-energy.low { color: var(--amber); }
+		.controls { padding: 14px 15px 15px; }
+		.selected-name { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 11px; font-size: 12px; }
+		.selected-name strong { font-weight: 600; }
+		.selected-name span { color: var(--muted); font: 10px "Consolas", monospace; }
+		.energy-line { display: flex; justify-content: space-between; margin-bottom: 6px; color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .7px; }
+		.energy-line strong { color: var(--ink); font: 11px "Consolas", monospace; }
+		.energy-track { height: 5px; overflow: hidden; background: rgba(255,255,255,.1); }
+		.energy-fill { width: 100%; height: 100%; background: var(--teal); transition: width .15s linear, background .2s ease; }
+		.control-actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 13px; }
+		.button {
+			min-height: 37px; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+			padding: 0 11px; border: 1px solid rgba(103,229,196,.42); border-radius: 2px;
+			color: #081915; background: var(--teal); font-size: 11px; font-weight: 700; cursor: pointer;
+			transition: background .15s ease, border-color .15s ease, opacity .15s ease;
+		}
+		.button:hover:not(:disabled) { background: #94f4d8; }
+		.button:disabled { opacity: .46; cursor: not-allowed; }
+		.button svg { width: 15px; height: 15px; }
+		.button.secondary { color: var(--ink); background: rgba(255,255,255,.035); border-color: var(--line); }
+		.button.secondary:hover { border-color: rgba(167,206,201,.38); background: rgba(255,255,255,.08); }
+		.tool-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 15px; }
+		.tool-actions .button { min-height: 34px; font-size: 10px; }
+		.wave-info { padding: 12px 15px 14px; }
+		.wave-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; }
+		.wave-row strong { color: var(--teal); font: 12px "Consolas", monospace; }
+		.wave-track { display: flex; gap: 4px; margin-top: 10px; }
+		.wave-segment { height: 3px; flex: 1; background: rgba(255,255,255,.1); }
+		.wave-segment.done { background: var(--teal); box-shadow: 0 0 7px rgba(103,229,196,.3); }
+		.wave-caption { margin-top: 9px; color: var(--muted); font-size: 10px; }
+		.briefing { padding: 12px 15px 14px; }
+		.briefing p { margin: 0; color: #a7b9b8; font-size: 11px; line-height: 1.65; }
+		.briefing strong { color: var(--ink); font-weight: 600; }
+		.key { display: inline-grid; min-width: 17px; height: 17px; place-items: center; padding: 0 4px; border: 1px solid rgba(167,206,201,.22); border-radius: 2px; color: #d3e2df; font: 10px "Consolas", monospace; }
+		.overlay { position: absolute; z-index: 4; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(3,10,14,.63); backdrop-filter: blur(4px); }
+		.overlay[hidden] { display: none; }
+		.overlay-box { width: min(380px, 100%); padding: 27px 28px 25px; border: 1px solid rgba(103,229,196,.32); border-top: 2px solid var(--teal); background: rgba(8,22,28,.96); box-shadow: 0 20px 70px rgba(0,0,0,.4); animation: appear .24s ease both; }
+		@keyframes appear { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+		.overlay-kicker { color: var(--teal); font-size: 10px; letter-spacing: 1.6px; text-transform: uppercase; }
+		.overlay-box h2 { margin: 9px 0 8px; font-size: 27px; line-height: 1.12; }
+		.overlay-box p { margin: 0 0 19px; color: #a9bcba; font-size: 12px; line-height: 1.7; }
+		.overlay-box .button { min-width: 142px; }
+		.footer { padding: 0 clamp(16px, 3vw, 42px) 13px; color: rgba(140,163,166,.55); font: 10px "Consolas", monospace; text-align: center; }
+		@media (min-width: 1200px) { .arena { min-height: 530px; } }
+		@media (max-width: 850px) {
+			.layout { grid-template-columns: minmax(0,1fr) 246px; gap: 10px; padding-top: 12px; }
+			.stat { padding: 10px 11px; }
+			.stat-value { font-size: 18px; }
+			.arena { min-height: 420px; }
+			.sidebar { gap: 10px; }
+		}
+		@media (max-width: 640px) {
+			.topbar { min-height: 62px; padding: 10px 14px; }
+			.brand-mark { width: 34px; height: 34px; }
+			.brand h1 { font-size: 13px; }
+			.brand p { font-size: 10px; }
+			.top-meta { gap: 12px; }
+			.meta-item { gap: 6px; font-size: 9px; }
+			.meta-item strong { font-size: 12px; }
+			.meta-item:nth-child(2) { display: none; }
+			.layout { display: flex; flex-direction: column; padding: 10px 10px 14px; gap: 10px; }
+			.main-column { display: contents; }
+			.stats { order: 0; }
+			.arena { order: 1; min-height: 52vh; min-height: max(360px, 52svh); flex: none; }
+			.sidebar { order: 2; display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+			.sidebar .panel:first-child { grid-row: span 2; }
+			.stat { padding: 9px 8px; }
+			.stat-label { font-size: 8px; letter-spacing: .6px; }
+			.stat-value { gap: 3px; font-size: 16px; }
+			.stat-value small { font-size: 9px; }
+			.health-track { margin-top: 6px; }
+			.panel-head { padding: 11px 10px; }
+			.sat-row { grid-template-columns: 25px minmax(0,1fr); gap: 7px; padding: 9px; }
+			.sat-icon { width: 24px; height: 24px; }
+			.sat-energy { grid-column: 2; margin-top: -5px; }
+			.sat-name { font-size: 11px; }
+			.controls { padding: 11px 10px; }
+			.selected-name { margin-bottom: 8px; font-size: 10px; }
+			.control-actions { grid-template-columns: 1fr; margin-top: 9px; }
+			.control-actions .button { min-height: 32px; }
+			.control-actions .secondary { display: none; }
+			.tool-actions { padding: 9px 10px; }
+			.tool-actions .button { padding: 0 6px; font-size: 9px; }
+			.wave-info, .briefing { padding: 10px; }
+			.briefing p { font-size: 10px; }
+			.arena-footer { font-size: 9px; }
+			.footer { padding-bottom: 10px; }
+		}
+		@media (max-width: 380px) {
+			.brand { gap: 8px; }
+			.brand-mark { width: 30px; height: 30px; }
+			.top-meta { gap: 8px; }
+			.stat { padding-inline: 6px; }
+			.stat-value { font-size: 14px; }
+			.sidebar { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+		}
+		@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+	</style>
+</head>
+<body>
+	<div class="app">
+		<header class="topbar">
+			<div class="brand">
+				<div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.4"/><ellipse cx="12" cy="12" rx="10" ry="4.7" transform="rotate(-35 12 12)" stroke="currentColor" stroke-width="1.2"/><path d="m4.2 17.4 3.2-.5m9.2-10.4 3.2-.5" stroke="currentColor" stroke-width="1.2"/></svg></div>
+				<div><h1>Satellite Defense</h1><p>Orbital Network Command</p></div>
+			</div>
+			<div class="top-meta">
+				<div class="meta-item"><span class="status-dot"></span><span id="statusText">System online</span></div>
+				<div class="meta-item">Sector <strong>07-G</strong></div>
+				<div class="meta-item">Mission <strong id="levelTop">01 / 02</strong></div>
+			</div>
+		</header>
+
+		<main class="layout">
+			<section class="main-column" aria-label="Game arena and network status">
+				<div class="stats">
+					<div class="stat"><div class="stat-label">Network integrity</div><div class="stat-value"><span id="networkHealth">300</span><small id="networkMax">/ 300</small></div><div class="health-track"><div class="health-fill" id="networkBar"></div></div></div>
+					<div class="stat"><div class="stat-label">Interceptions</div><div class="stat-value"><span id="score">0000</span></div><div class="health-track"><div class="health-fill" id="interceptBar" style="width:0%"></div></div></div>
+					<div class="stat"><div class="stat-label">Debris cleared</div><div class="stat-value"><span id="cleared">0</span><small>objects</small></div><div class="health-track"><div class="health-fill" id="clearedBar" style="width:0%"></div></div></div>
+					<div class="stat"><div class="stat-label">Incoming threats</div><div class="stat-value"><span id="threatCount">0</span></div><div class="health-track"><div class="health-fill" id="threatBar" style="width:0%;background:var(--amber)"></div></div></div>
+				</div>
+				<div class="arena" id="arena">
+					<canvas id="gameCanvas" aria-label="Satellite defense game arena"></canvas>
+					<div class="arena-label" id="arenaLabel">Orbital perimeter</div>
+					<div class="arena-coords">SECTOR 07-G<br>ORBITAL ALT. 420 KM</div>
+					<div class="arena-footer"><span id="arenaMessage">AWAITING MISSION INITIALIZATION</span><span>LINK: <span style="color:#67e5c4">SECURE</span></span></div>
+					<div class="overlay" id="overlay">
+						<div class="overlay-box">
+							<div class="overlay-kicker" id="overlayKicker">Orbital defense system</div>
+							<h2 id="overlayTitle">Protect the network.</h2>
+							<p id="overlayText">Select a satellite, then raise its shield as incoming debris closes in. Keep the orbital network intact through both missions.</p>
+							<button class="button" id="overlayAction" type="button">Initialize mission</button>
+						</div>
+					</div>
+				</div>
+			</section>
+
+			<aside class="sidebar" aria-label="Defense controls">
+				<section class="panel">
+					<div class="panel-head"><h2>Satellite network</h2><span class="eyebrow" id="satCount">03 NODES</span></div>
+					<div class="sat-list" id="satList"></div>
+				</section>
+				<section class="panel">
+					<div class="panel-head"><h2>Shield control</h2><span class="eyebrow" id="shieldState">STANDBY</span></div>
+					<div class="controls">
+						<div class="selected-name"><strong id="selectedName">Aegis-01 selected</strong><span id="cooldownLabel">READY</span></div>
+						<div class="energy-line"><span>Shield energy</span><strong id="energyText">100%</strong></div>
+						<div class="energy-track"><div class="energy-fill" id="energyBar"></div></div>
+						<div class="control-actions">
+							<button class="button" id="shieldButton" type="button" title="Activate shield (Space)"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 19 6v5c0 4.5-2.8 7.7-7 10-4.2-2.3-7-5.5-7-10V6l7-3Z" stroke="currentColor" stroke-width="1.7"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Raise shield</span></button>
+							<button class="button secondary" id="selectNext" type="button" title="Select next satellite">Next node</button>
+						</div>
+					</div>
+				</section>
+				<section class="panel">
+					<div class="panel-head"><h2>Wave monitor</h2><span class="eyebrow" id="levelLabel">LEVEL 01</span></div>
+					<div class="wave-info"><div class="wave-row"><span id="waveName">Tutorial sequence</span><strong id="waveText">0 / 3</strong></div><div class="wave-track" id="waveTrack"></div><div class="wave-caption" id="waveCaption">Initialize mission to begin</div></div>
+				</section>
+				<section class="panel">
+					<div class="panel-head"><h2>Field guide</h2><span class="eyebrow">QUICK KEYS</span></div>
+					<div class="briefing" id="briefing"><p>Click a satellite or press <span class="key">1</span>–<span class="key">3</span> to select it. Press <span class="key">SPACE</span> when debris nears to raise its shield. Shields regenerate while idle.</p></div>
+					<div class="tool-actions">
+						<button class="button secondary" id="pauseButton" type="button" title="Pause or resume (P)"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6 4h3v12H6zM12 4h3v12h-3z"/></svg><span>Pause</span></button>
+						<button class="button secondary" id="restartButton" type="button" title="Restart mission (R)"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 8a6 6 0 1 1-.2 4M4 4v4h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Restart</span></button>
+					</div>
+				</section>
+			</aside>
+		</main>
+		<footer class="footer">ORBITAL DEFENSE COMMAND &nbsp; / &nbsp; PROTECT THE NETWORK</footer>
+	</div>
+
+	<script>
+		(() => {
+			"use strict";
+
+			const canvas = document.getElementById("gameCanvas");
+			const ctx = canvas.getContext("2d");
+			const arena = document.getElementById("arena");
+			const $ = (id) => document.getElementById(id);
+			const ui = {
+				overlay: $("overlay"), overlayKicker: $("overlayKicker"), overlayTitle: $("overlayTitle"),
+				overlayText: $("overlayText"), overlayAction: $("overlayAction"), statusText: $("statusText"),
+				levelTop: $("levelTop"), networkHealth: $("networkHealth"), networkMax: $("networkMax"),
+				networkBar: $("networkBar"), score: $("score"), interceptBar: $("interceptBar"),
+				cleared: $("cleared"), clearedBar: $("clearedBar"), threatCount: $("threatCount"),
+				threatBar: $("threatBar"), arenaMessage: $("arenaMessage"), satCount: $("satCount"),
+				satList: $("satList"), shieldState: $("shieldState"), selectedName: $("selectedName"),
+				cooldownLabel: $("cooldownLabel"), energyText: $("energyText"), energyBar: $("energyBar"),
+				shieldButton: $("shieldButton"), levelLabel: $("levelLabel"), waveName: $("waveName"),
+				waveText: $("waveText"), waveTrack: $("waveTrack"), waveCaption: $("waveCaption"),
+				briefing: $("briefing"), pauseButton: $("pauseButton")
+			};
+
+			const levelData = {
+				1: {
+					name: "Tutorial sequence", satelliteCount: 3, maxHealth: 100, maxEnergy: 100,
+					energyCost: 25, shieldDrain: 10, regen: 17, shieldDuration: 2.1, cooldown: 0.85,
+					debrisSpeed: [42, 59], waveGap: 1.3, drift: 0,
+					positions: [[.50,.36],[.36,.59],[.64,.59]],
+					waves: [
+						{ name: "Northern approach", jobs: [{target:0,count:4,interval:2.1,delay:.9,edge:0}] },
+						{ name: "Western approach", jobs: [{target:1,count:5,interval:1.75,delay:.7,edge:3}] },
+						{ name: "Orbital sweep", jobs: [{targets:[0,1,2],count:9,interval:1.05,delay:.5,edge:1}] }
+					]
+				},
+				2: {
+					name: "Advanced operations", satelliteCount: 5, maxHealth: 100, maxEnergy: 80,
+					energyCost: 30, shieldDrain: 15, regen: 10, shieldDuration: 1.85, cooldown: 1.1,
+					debrisSpeed: [68, 96], waveGap: 1.45, drift: 22,
+					positions: [[.50,.29],[.68,.46],[.60,.69],[.40,.69],[.32,.46]],
+					waves: [
+						{ name: "Crossfire", jobs: [{target:0,count:5,interval:1.15,delay:.6,edge:0},{target:2,count:4,interval:1.35,delay:1.05,edge:2}] },
+						{ name: "Converging paths", jobs: [{target:1,count:5,interval:.93,delay:.5,edge:3},{target:4,count:5,interval:1.08,delay:.9,edge:1}] },
+						{ name: "Split trajectory", jobs: [{targets:[0,2,4],count:10,interval:.68,delay:.4,edge:0},{targets:[1,3],count:8,interval:.8,delay:1.0,edge:2}] },
+						{ name: "Final orbit", jobs: [{targets:[0,1,2,3,4],count:18,interval:.49,delay:.35,edge:1},{targets:[0,2,4],count:10,interval:.62,delay:1.15,edge:3}] }
+					]
+				}
+			};
+
+			const state = {
+				mode: "title", level: 1, selected: 0, satellites: [], debris: [], particles: [], stars: [],
+				score: 0, cleared: 0, waveIndex: 0, waveElapsed: 0, waveGap: 0,
+				jobs: [], clock: 0, lastTime: 0, width: 0, height: 0, pixelRatio: 1,
+				toast: "", toastTimer: 0, ambientTime: 0
+			};
+
+			const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+			const random = (min, max) => min + Math.random() * (max - min);
+			const config = () => levelData[state.level];
+
+			function satellitePosition(satellite) {
+				const [x, y] = config().positions[satellite.index];
+				return { x: x * state.width, y: y * state.height };
+			}
+
+			function resizeCanvas() {
+				const rect = arena.getBoundingClientRect();
+				state.width = rect.width;
+				state.height = rect.height;
+				state.pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+				canvas.width = Math.round(rect.width * state.pixelRatio);
+				canvas.height = Math.round(rect.height * state.pixelRatio);
+				ctx.setTransform(state.pixelRatio, 0, 0, state.pixelRatio, 0, 0);
+				state.stars = Array.from({length: Math.max(65, Math.round(rect.width * rect.height / 5000))}, () => ({
+					x: Math.random() * rect.width, y: Math.random() * rect.height,
+					radius: random(.35, 1.25), phase: random(0, Math.PI * 2), speed: random(.4, 1.4)
+				}));
+			}
+
+			function setOverlay(kicker, title, text, action, callback) {
+				ui.overlayKicker.textContent = kicker;
+				ui.overlayTitle.textContent = title;
+				ui.overlayText.textContent = text;
+				ui.overlayAction.textContent = action;
+				ui.overlayAction.onclick = callback;
+				ui.overlay.hidden = false;
+			}
+
+			function startLevel(level) {
+				state.level = level;
+				state.mode = "playing";
+				state.selected = 0;
+				state.debris = [];
+				state.particles = [];
+				state.score = level === 1 ? 0 : state.score;
+				state.cleared = level === 1 ? 0 : state.cleared;
+				state.waveIndex = 0;
+				state.waveElapsed = 0;
+				state.waveGap = 0;
+				state.toast = "DEFEND THE NETWORK";
+				state.toastTimer = 2.2;
+				state.satellites = Array.from({length: config().satelliteCount}, (_, index) => ({
+					index, health: config().maxHealth, energy: config().maxEnergy,
+					shieldTimer: 0, cooldown: 0, flash: 0, angle: random(0, Math.PI * 2),
+					rotation: random(-.45, .45)
+				}));
+				setupWave();
+				ui.briefing.innerHTML = level === 1
+					? '<p>Click a satellite or press <span class="key">1</span>–<span class="key">3</span> to select it. Press <span class="key">SPACE</span> when debris nears to raise its shield. Shields regenerate while idle.</p>'
+					: '<p>Click a satellite or press <span class="key">1</span>–<span class="key">5</span> to select it. Press <span class="key">SPACE</span> to shield the selected node. Prioritize simultaneous threats and watch energy cooldowns.</p>';
+				ui.overlay.hidden = true;
+				ui.statusText.textContent = "Defenses active";
+				ui.arenaMessage.textContent = "THREAT TRACKING ACTIVE  /  SHIELD RECHARGES WHEN IDLE";
+				renderHud();
+			}
+
+			function setupWave() {
+				const wave = config().waves[state.waveIndex];
+				state.waveElapsed = 0;
+				state.waveGap = 0;
+				state.jobs = wave.jobs.map((job) => ({...job, spawned: 0, nextSpawn: job.delay}));
+				state.toast = `WAVE ${state.waveIndex + 1}  /  ${wave.name.toUpperCase()}`;
+				state.toastTimer = 2;
+			}
+
+			function restartGame() {
+				startLevel(1);
+			}
+
+			function selectedSatellite() {
+				return state.satellites[state.selected];
+			}
+
+			function activateShield() {
+				const satellite = selectedSatellite();
+				if (state.mode !== "playing" || !satellite) return;
+				if (satellite.health <= 0) {
+					setToast("NODE OFFLINE — SELECT ANOTHER SATELLITE");
+					return;
+				}
+				if (satellite.cooldown > 0) {
+					setToast(`SHIELD RECHARGING  /  ${satellite.cooldown.toFixed(1)}s`);
+					return;
+				}
+				if (satellite.energy < config().energyCost) {
+					setToast("INSUFFICIENT ENERGY — ALLOW RECHARGE");
+					return;
+				}
+				satellite.energy -= config().energyCost;
+				satellite.shieldTimer = config().shieldDuration;
+				satellite.cooldown = config().cooldown;
+				setToast(`${satelliteName(satellite.index)} SHIELD ACTIVE`);
+				addBurst(...Object.values(satellitePosition(satellite)), "#67e5c4", 7, 45);
+				renderHud();
+			}
+
+			function setToast(message) {
+				state.toast = message;
+				state.toastTimer = 1.6;
+			}
+
+			function satelliteName(index) {
+				return `Aegis-${String(index + 1).padStart(2, "0")}`;
+			}
+
+			function spawnDebris(job) {
+				const edge = job.edge;
+				const margin = 30;
+				let x, y;
+				if (edge === 0) { x = random(state.width * .16, state.width * .84); y = -margin; }
+				else if (edge === 1) { x = state.width + margin; y = random(state.height * .16, state.height * .77); }
+				else if (edge === 2) { x = random(state.width * .16, state.width * .84); y = state.height + margin; }
+				else { x = -margin; y = random(state.height * .16, state.height * .77); }
+				const targetIndex = Array.isArray(job.targets) ? job.targets[job.spawned % job.targets.length] : job.target;
+				const target = state.satellites[targetIndex];
+				const position = satellitePosition(target);
+				const angle = Math.atan2(position.y - y, position.x - x);
+				const speed = random(...config().debrisSpeed) * (Math.random() < .18 && state.level === 2 ? 1.15 : 1);
+				state.debris.push({
+					x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+					target: targetIndex, radius: random(state.level === 1 ? 5 : 5, state.level === 1 ? 9 : 12),
+					angle: random(0, Math.PI * 2), spin: random(-2.2, 2.2),
+					phase: random(0, Math.PI * 2), drift: config().drift * random(.5, 1.25),
+					vertices: Array.from({length: 8}, () => random(.72, 1.24)), color: Math.random() < .25 ? "#f5bd70" : "#b3a292"
+				});
+				job.spawned++;
+			}
+
+			function update(dt) {
+				state.ambientTime += dt;
+				if (state.mode === "playing") {
+					for (const satellite of state.satellites) {
+						satellite.angle += dt * satellite.rotation;
+						satellite.flash = Math.max(0, satellite.flash - dt);
+						satellite.cooldown = Math.max(0, satellite.cooldown - dt);
+						if (satellite.shieldTimer > 0) {
+							satellite.shieldTimer = Math.max(0, satellite.shieldTimer - dt);
+							satellite.energy = Math.max(0, satellite.energy - config().shieldDrain * dt);
+						} else {
+							satellite.energy = Math.min(config().maxEnergy, satellite.energy + config().regen * dt);
+						}
+					}
+				}
+
+				if (state.mode === "playing") {
+					state.waveElapsed += dt;
+					for (const job of state.jobs) {
+						if (job.spawned < job.count && state.waveElapsed >= job.nextSpawn) {
+							spawnDebris(job);
+							job.nextSpawn += job.interval;
+						}
+					}
+					for (let index = state.debris.length - 1; index >= 0; index--) {
+						const debris = state.debris[index];
+						const target = state.satellites[debris.target];
+						if (!target || target.health <= 0) {
+							targetDebris(debris);
+						}
+						const currentTarget = state.satellites[debris.target];
+						if (currentTarget && config().drift > 0) {
+							const targetPosition = satellitePosition(currentTarget);
+							const aim = Math.atan2(targetPosition.y - debris.y, targetPosition.x - debris.x);
+							const speed = Math.hypot(debris.vx, debris.vy);
+							const weave = Math.sin(state.ambientTime * 2.1 + debris.phase) * debris.drift;
+							const desiredX = Math.cos(aim) * speed + Math.cos(aim + Math.PI / 2) * weave;
+							const desiredY = Math.sin(aim) * speed + Math.sin(aim + Math.PI / 2) * weave;
+							debris.vx += (desiredX - debris.vx) * Math.min(1, dt * .7);
+							debris.vy += (desiredY - debris.vy) * Math.min(1, dt * .7);
+						}
+						debris.x += debris.vx * dt;
+						debris.y += debris.vy * dt;
+						debris.angle += debris.spin * dt;
+						if (currentTarget && currentTarget.shieldTimer > 0) {
+							const p = satellitePosition(currentTarget);
+							if (Math.hypot(debris.x - p.x, debris.y - p.y) < 60 + debris.radius) {
+								intercept(index, debris);
+								continue;
+							}
+						}
+						if (currentTarget) {
+							const p = satellitePosition(currentTarget);
+							if (Math.hypot(debris.x - p.x, debris.y - p.y) < 16 + debris.radius) {
+								hitSatellite(index, debris, currentTarget, p);
+								continue;
+							}
+						}
+						if (debris.x < -70 || debris.x > state.width + 70 || debris.y < -70 || debris.y > state.height + 70) {
+							state.debris.splice(index, 1);
+						}
+					}
+					state.particles = state.particles.filter((particle) => {
+						particle.x += particle.vx * dt;
+						particle.y += particle.vy * dt;
+						particle.life -= dt;
+						particle.vx *= Math.max(0, 1 - dt * 1.6);
+						particle.vy *= Math.max(0, 1 - dt * 1.6);
+						return particle.life > 0;
+					});
+					if (state.toastTimer > 0) state.toastTimer -= dt;
+					  checkWaveProgress(dt);
+				}
+			}
+
+			function targetDebris(debris) {
+				const candidates = state.satellites.filter((satellite) => satellite.health > 0);
+				if (!candidates.length) return;
+				const target = candidates.reduce((best, satellite) => satellite.health < best.health ? satellite : best, candidates[0]);
+				debris.target = target.index;
+				const position = satellitePosition(target);
+				const angle = Math.atan2(position.y - debris.y, position.x - debris.x);
+				const speed = Math.hypot(debris.vx, debris.vy);
+				debris.vx = Math.cos(angle) * speed;
+				debris.vy = Math.sin(angle) * speed;
+			}
+
+			function intercept(index, debris) {
+				state.debris.splice(index, 1);
+				state.score += 100;
+				state.cleared++;
+				const p = satellitePosition(state.satellites[debris.target]);
+				addBurst(debris.x, debris.y, "#67e5c4", 14, 100);
+				addRing(debris.x, debris.y, "#67e5c4");
+				setToast(`${satelliteName(debris.target)}  /  THREAT INTERCEPTED  +100`);
+				state.satellites[debris.target].energy = Math.min(config().maxEnergy, state.satellites[debris.target].energy + 5);
+				void p;
+			}
+
+			function hitSatellite(index, debris, satellite, position) {
+				state.debris.splice(index, 1);
+				satellite.health = Math.max(0, satellite.health - 25);
+				satellite.flash = .55;
+				addBurst(position.x, position.y, "#fb7779", 12, 75);
+				addRing(position.x, position.y, "#fb7779");
+				setToast(satellite.health > 0 ? `${satelliteName(satellite.index)}  /  HULL IMPACT  −25` : `${satelliteName(satellite.index)}  /  NODE OFFLINE`);
+				if (state.satellites.every((node) => node.health <= 0)) {
+					state.mode = "gameover";
+					ui.statusText.textContent = "Network lost";
+					setOverlay("Mission failed", "Network offline.", `The orbital network lost all integrity. You intercepted ${state.cleared} debris objects and scored ${state.score.toLocaleString()}.`, "Restart mission", restartGame);
+				}
+				void debris;
+			}
+
+			function addBurst(x, y, color, count, force) {
+				for (let i = 0; i < count; i++) {
+					const angle = Math.random() * Math.PI * 2;
+					const speed = random(force * .24, force);
+					state.particles.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:random(.28,.65),maxLife:.65,size:random(1,2.7),color});
+				}
+			}
+
+			function addRing(x, y, color) {
+				state.particles.push({x,y,vx:0,vy:0,life:.42,maxLife:.42,size:3,color,ring:true});
+			}
+
+			function checkWaveProgress(dt) {
+				const allSpawned = state.jobs.every((job) => job.spawned >= job.count);
+				if (allSpawned && state.debris.length === 0) {
+					state.waveGap += dt;
+					if (state.waveGap >= config().waveGap) {
+						if (state.waveIndex < config().waves.length - 1) {
+							state.waveIndex++;
+							setupWave();
+						} else if (state.level === 1) {
+							state.mode = "level-complete";
+							ui.statusText.textContent = "Level 1 secured";
+							setOverlay("Level 01 secured", "Network holding.", `All three tutorial waves are clear. ${state.cleared} debris objects intercepted and ${state.score.toLocaleString()} points secured. Advanced operations bring five nodes and simultaneous threats.`, "Begin level 2", () => startLevel(2));
+						} else {
+							state.mode = "won";
+							ui.statusText.textContent = "Mission complete";
+							setOverlay("All waves cleared", "Orbit secured.", `The satellite network survived both missions. ${state.cleared} debris objects intercepted for ${state.score.toLocaleString()} points.`, "Play again", restartGame);
+						}
+					}
+				} else {
+					state.waveGap = 0;
+				}
+			}
+
+			function renderHud() {
+				const total = state.satellites.reduce((sum, satellite) => sum + satellite.health, 0);
+				const maximum = state.satellites.length * config().maxHealth;
+				const healthPercent = maximum ? total / maximum * 100 : 0;
+				ui.networkHealth.textContent = String(total);
+				ui.networkMax.textContent = `/ ${maximum}`;
+				ui.networkBar.style.width = `${healthPercent}%`;
+				ui.networkBar.style.background = healthPercent < 35 ? "var(--red)" : healthPercent < 65 ? "var(--amber)" : "var(--teal)";
+				ui.score.textContent = String(state.score).padStart(4, "0");
+				ui.cleared.textContent = String(state.cleared);
+				ui.interceptBar.style.width = `${state.score ? Math.min(100, state.score / (state.level === 1 ? 1800 : 5000) * 100) : 0}%`;
+				ui.clearedBar.style.width = `${Math.min(100, state.cleared * 5)}%`;
+				ui.threatCount.textContent = String(state.debris.length);
+				ui.threatBar.style.width = `${Math.min(100, state.debris.length * 12)}%`;
+				ui.levelTop.textContent = `${String(state.level).padStart(2,"0")} / 02`;
+				ui.levelLabel.textContent = `LEVEL ${String(state.level).padStart(2,"0")}`;
+				ui.satCount.textContent = `${String(state.satellites.length).padStart(2,"0")} NODES`;
+				const currentWave = Math.min(state.waveIndex + 1, config().waves.length);
+				ui.waveName.textContent = config().waves[Math.min(state.waveIndex, config().waves.length - 1)].name;
+				ui.waveText.textContent = `${currentWave} / ${config().waves.length}`;
+				ui.waveTrack.innerHTML = config().waves.map((_, index) => `<span class="wave-segment${index < state.waveIndex ? " done" : ""}"${index === state.waveIndex ? ' style="background:var(--amber)"' : ""}></span>`).join("");
+				const jobsRemaining = state.jobs.reduce((sum, job) => sum + job.count - job.spawned, 0);
+				ui.waveCaption.textContent = state.mode === "title" ? "Initialize mission to begin" : `${jobsRemaining} scheduled  /  ${state.debris.length} in arena`;
+				if (ui.satList.children.length !== state.satellites.length) {
+					ui.satList.innerHTML = state.satellites.map((satellite) => `<button type="button" class="sat-row" data-sat="${satellite.index}"><span class="sat-icon">${String(satellite.index + 1).padStart(2,"0")}</span><span class="sat-info"><span class="sat-name">${satelliteName(satellite.index)}</span><span class="sat-health"><span></span></span></span><span class="sat-energy"></span></button>`).join("");
+				}
+				ui.satList.querySelectorAll("[data-sat]").forEach((button) => {
+					const satellite = state.satellites[Number(button.dataset.sat)];
+					const health = satellite.health;
+					const energy = Math.round(satellite.energy / config().maxEnergy * 100);
+					const color = health < 35 ? "var(--red)" : health < 65 ? "var(--amber)" : "var(--teal)";
+					button.classList.toggle("selected", satellite.index === state.selected);
+					button.setAttribute("aria-label", `Select ${satelliteName(satellite.index)}, ${health} percent health, ${energy} percent shield energy`);
+					button.querySelector(".sat-name").textContent = `${satelliteName(satellite.index)}${health <= 0 ? " · OFFLINE" : ""}`;
+					const healthBar = button.querySelector(".sat-health span");
+					healthBar.style.width = `${health}%`;
+					healthBar.style.background = color;
+					const energyLabel = button.querySelector(".sat-energy");
+					energyLabel.textContent = `${energy}% E`;
+					energyLabel.classList.toggle("low", energy < 30);
+				});
+				const satellite = selectedSatellite();
+				if (satellite) {
+					ui.selectedName.textContent = `${satelliteName(satellite.index)} selected`;
+					const percent = Math.round(satellite.energy / config().maxEnergy * 100);
+					ui.energyText.textContent = `${percent}%`;
+					ui.energyBar.style.width = `${percent}%`;
+					ui.energyBar.style.background = percent < 25 ? "var(--amber)" : "var(--teal)";
+					ui.cooldownLabel.textContent = satellite.shieldTimer > 0 ? "ACTIVE" : satellite.cooldown > 0 ? `${satellite.cooldown.toFixed(1)}s` : "READY";
+					ui.cooldownLabel.style.color = satellite.shieldTimer > 0 ? "var(--teal)" : satellite.cooldown > 0 ? "var(--amber)" : "var(--muted)";
+					ui.shieldState.textContent = satellite.shieldTimer > 0 ? "ACTIVE" : satellite.cooldown > 0 ? "RECHARGING" : "STANDBY";
+					ui.shieldButton.disabled = state.mode !== "playing" || satellite.health <= 0 || satellite.cooldown > 0 || satellite.energy < config().energyCost;
+				} else {
+					ui.shieldButton.disabled = true;
+				}
+				ui.pauseButton.innerHTML = state.mode === "paused"
+					? '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="m6 3 11 7-11 7z"/></svg><span>Resume</span>'
+					: '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6 4h3v12H6zM12 4h3v12h-3z"/></svg><span>Pause</span>';
+			}
+
+			function selectSatellite(index) {
+				if (index < 0 || index >= state.satellites.length) return;
+				state.selected = index;
+				renderHud();
+			}
+
+			function togglePause() {
+				if (state.mode === "playing") {
+					state.mode = "paused";
+					ui.statusText.textContent = "Mission paused";
+					setOverlay("Mission paused", "Holding position.", "The arena is paused. Your shields, energy, and incoming debris will resume exactly where you left them.", "Resume mission", () => {
+						state.mode = "playing";
+						ui.overlay.hidden = true;
+						ui.statusText.textContent = "Defenses active";
+					});
+				} else if (state.mode === "paused") {
+					state.mode = "playing";
+					ui.overlay.hidden = true;
+					ui.statusText.textContent = "Defenses active";
+				}
+				renderHud();
+			}
+
+			function drawBackground() {
+				const w = state.width, h = state.height;
+				ctx.clearRect(0, 0, w, h);
+				const glow = ctx.createRadialGradient(w*.5,h*.48,5,w*.5,h*.48,Math.max(w,h)*.6);
+				glow.addColorStop(0,"rgba(27,65,68,.22)");
+				glow.addColorStop(.55,"rgba(13,36,43,.12)");
+				glow.addColorStop(1,"rgba(4,12,17,0)");
+				ctx.fillStyle=glow; ctx.fillRect(0,0,w,h);
+				for (const star of state.stars) {
+					const alpha = .3 + (Math.sin(state.ambientTime*star.speed+star.phase)+1)*.28;
+					ctx.globalAlpha=alpha; ctx.fillStyle="#cfefeb"; ctx.beginPath(); ctx.arc(star.x,star.y,star.radius,0,Math.PI*2); ctx.fill();
+				}
+				ctx.globalAlpha=1;
+				const earthX=w*.82, earthY=h*.83, earthR=Math.min(w,h)*.125;
+				const earth=ctx.createRadialGradient(earthX-earthR*.38,earthY-earthR*.45,2,earthX,earthY,earthR*1.35);
+				earth.addColorStop(0,"rgba(61,131,145,.48)"); earth.addColorStop(.55,"rgba(18,73,91,.62)"); earth.addColorStop(1,"rgba(8,34,48,.03)");
+				ctx.fillStyle=earth; ctx.beginPath(); ctx.arc(earthX,earthY,earthR*1.35,0,Math.PI*2); ctx.fill();
+				ctx.strokeStyle="rgba(89,166,172,.17)"; ctx.lineWidth=1; ctx.beginPath(); ctx.arc(earthX,earthY,earthR,Math.PI*1.08,Math.PI*1.91); ctx.stroke();
+				ctx.save(); ctx.beginPath(); ctx.rect(0,0,w,h); ctx.clip();
+				ctx.strokeStyle="rgba(103,176,174,.065)"; ctx.setLineDash([3,8]); ctx.lineWidth=1;
+				ctx.beginPath(); ctx.ellipse(w*.5,h*.51,w*.31,h*.20,-.16,0,Math.PI*2); ctx.stroke();
+				ctx.setLineDash([]); ctx.restore();
+			}
+
+			function drawNetwork() {
+				const positions = state.satellites.map(satellitePosition);
+				if (!positions.length) return;
+				const center = positions.reduce((acc,p) => ({x:acc.x+p.x/positions.length,y:acc.y+p.y/positions.length}),{x:0,y:0});
+				ctx.save();
+				ctx.strokeStyle="rgba(103,229,196,.19)"; ctx.lineWidth=1; ctx.setLineDash([4,6]);
+				for (let i=0;i<positions.length;i++) {
+					const next=positions[(i+1)%positions.length];
+					ctx.beginPath(); ctx.moveTo(positions[i].x,positions[i].y); ctx.lineTo(next.x,next.y); ctx.stroke();
+				}
+				ctx.setLineDash([]); ctx.strokeStyle="rgba(120,196,188,.12)";
+				for (let i=0;i<positions.length;i++) {
+					ctx.beginPath(); ctx.moveTo(center.x,center.y); ctx.lineTo(positions[i].x,positions[i].y); ctx.stroke();
+				}
+				ctx.fillStyle="rgba(103,229,196,.5)"; ctx.beginPath(); ctx.arc(center.x,center.y,2,0,Math.PI*2); ctx.fill();
+				ctx.restore();
+			}
+
+			function drawSatellite(satellite) {
+				const {x,y}=satellitePosition(satellite);
+				const selected=satellite.index===state.selected;
+				const offline=satellite.health<=0;
+				ctx.save();
+				if (selected) {
+					ctx.strokeStyle="rgba(103,229,196,.3)"; ctx.lineWidth=1; ctx.setLineDash([3,5]);
+					ctx.beginPath(); ctx.arc(x,y,39,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+				}
+				if (satellite.shieldTimer>0) {
+					const pulse=1+Math.sin(state.ambientTime*8)*.025;
+					const radius=60*pulse;
+					const shield=ctx.createRadialGradient(x,y,radius*.7,x,y,radius);
+					shield.addColorStop(0,"rgba(103,229,196,.01)"); shield.addColorStop(.76,"rgba(103,229,196,.045)"); shield.addColorStop(1,"rgba(103,229,196,.2)");
+					ctx.fillStyle=shield; ctx.beginPath(); ctx.arc(x,y,radius,0,Math.PI*2); ctx.fill();
+					ctx.strokeStyle=`rgba(103,229,196,${.6+Math.sin(state.ambientTime*11)*.18})`; ctx.lineWidth=1.5;
+					ctx.beginPath(); ctx.arc(x,y,radius,0,Math.PI*2); ctx.stroke();
+					ctx.strokeStyle="rgba(170,255,231,.42)"; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(x,y,radius,Math.PI*.08,Math.PI*.57); ctx.stroke();
+				}
+				if (selected) {
+					ctx.strokeStyle="rgba(103,229,196,.52)"; ctx.lineWidth=1;
+					ctx.beginPath(); ctx.arc(x,y,29,-Math.PI*.76,-Math.PI*.18); ctx.stroke();
+					ctx.beginPath(); ctx.arc(x,y,29,Math.PI*.24,Math.PI*.82); ctx.stroke();
+				}
+				const flash=satellite.flash>0;
+				ctx.translate(x,y); ctx.rotate(satellite.angle);
+				ctx.globalAlpha=offline?.28:1;
+				ctx.fillStyle=flash?"#ffb0a5":"#668f8e"; ctx.strokeStyle=flash?"#ff998e":"#a0cfbf"; ctx.lineWidth=1;
+				for (const side of [-1,1]) {
+					ctx.fillRect(side*8-15,-5,15,10); ctx.strokeRect(side*8-15,-5,15,10);
+					ctx.strokeStyle=flash?"#ffb0a5":"rgba(172,223,208,.72)"; ctx.lineWidth=.6;
+					for(let line=0;line<3;line++) { const xx=side<0?side*8-12+line*4:side*8-13+line*4; ctx.beginPath();ctx.moveTo(xx,-4);ctx.lineTo(xx,4);ctx.stroke(); }
+				}
+				ctx.strokeStyle=flash?"#ffcab6":"#d3e8d5"; ctx.lineWidth=1;
+				ctx.beginPath(); ctx.moveTo(-5,-4);ctx.lineTo(5,-4);ctx.lineTo(7,0);ctx.lineTo(5,4);ctx.lineTo(-5,4);ctx.closePath();ctx.fillStyle=flash?"#fba394":"#668f85";ctx.fill();ctx.stroke();
+				ctx.fillStyle=offline?"#6e7775":selected?"#b0ffe7":"#8ec9bc";ctx.beginPath();ctx.arc(0,0,2,0,Math.PI*2);ctx.fill();
+				ctx.restore();
+				ctx.globalAlpha=1;
+				ctx.fillStyle=selected?"#b5f0dc":"rgba(185,211,203,.78)";ctx.font="10px Consolas, monospace";ctx.textAlign="center";
+				ctx.fillText(`${String(satellite.index+1).padStart(2,"0")}  ${satelliteName(satellite.index).toUpperCase()}`,x,y+34);
+				if (offline) { ctx.fillStyle="#fb7779";ctx.fillText("OFFLINE",x,y+46); }
+			}
+
+			function drawDebris(debris) {
+				ctx.save();ctx.translate(debris.x,debris.y);ctx.rotate(debris.angle);
+				ctx.shadowColor=debris.color;ctx.shadowBlur=10;
+				ctx.fillStyle="rgba(177,155,128,.88)";ctx.strokeStyle=debris.color;ctx.lineWidth=1;
+				ctx.beginPath();
+				for(let i=0;i<debris.vertices.length;i++){
+					const angle=i/debris.vertices.length*Math.PI*2;
+					const radius=debris.radius*debris.vertices[i];
+					const x=Math.cos(angle)*radius,y=Math.sin(angle)*radius;
+					if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+				}
+				ctx.closePath();ctx.fill();ctx.stroke();ctx.shadowBlur=0;
+				ctx.fillStyle="rgba(54,47,39,.48)";ctx.beginPath();ctx.arc(-debris.radius*.22,-debris.radius*.12,debris.radius*.22,0,Math.PI*2);ctx.fill();
+				ctx.restore();
+				ctx.save();ctx.strokeStyle="rgba(245,189,112,.25)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(debris.x-debris.vx*.12,debris.y-debris.vy*.12);ctx.lineTo(debris.x,debris.y);ctx.stroke();ctx.restore();
+			}
+
+			function drawParticles() {
+				for(const particle of state.particles){
+					const alpha=clamp(particle.life/particle.maxLife,0,1);
+					ctx.globalAlpha=alpha;ctx.strokeStyle=particle.color;ctx.fillStyle=particle.color;
+					if(particle.ring){ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(particle.x,particle.y,particle.size+(1-alpha)*18,0,Math.PI*2);ctx.stroke();}
+					else{ctx.beginPath();ctx.arc(particle.x,particle.y,particle.size*alpha,0,Math.PI*2);ctx.fill();}
+				}
+				ctx.globalAlpha=1;
+			}
+
+			function drawToast() {
+				if(state.toastTimer<=0||!state.toast)return;
+				const alpha=clamp(state.toastTimer/.35,0,1);
+				ctx.save();ctx.globalAlpha=alpha;ctx.font="11px Consolas, monospace";ctx.textAlign="center";
+				const text=state.toast;const width=ctx.measureText(text).width+26;const x=state.width/2;const y=state.height-44;
+				ctx.fillStyle="rgba(5,17,21,.82)";ctx.fillRect(x-width/2,y-14,width,27);
+				ctx.strokeStyle="rgba(103,229,196,.35)";ctx.lineWidth=1;ctx.strokeRect(x-width/2,y-14,width,27);
+				ctx.fillStyle="#baf2dd";ctx.fillText(text,x,y+3);ctx.restore();
+			}
+
+			function drawFrame() {
+				drawBackground();
+				drawNetwork();
+				for(const satellite of state.satellites) drawSatellite(satellite);
+				for(const debris of state.debris) drawDebris(debris);
+				drawParticles();drawToast();
+			}
+
+			function frame(time) {
+				const dt=state.lastTime?Math.min((time-state.lastTime)/1000,.05):0;
+				state.lastTime=time;
+				update(dt);
+				drawFrame();
+				renderHud();
+				requestAnimationFrame(frame);
+			}
+
+			canvas.addEventListener("click",(event)=>{
+				const rect=canvas.getBoundingClientRect();
+				const x=event.clientX-rect.left,y=event.clientY-rect.top;
+				let closest=-1,distance=Infinity;
+				for(const satellite of state.satellites){const p=satellitePosition(satellite);const d=Math.hypot(x-p.x,y-p.y);if(d<distance){distance=d;closest=satellite.index;}}
+				if(distance<42) selectSatellite(closest);
+			});
+			$("shieldButton").addEventListener("click",activateShield);
+			$("selectNext").addEventListener("click",()=>{
+				if(!state.satellites.length)return;
+				for(let step=1;step<=state.satellites.length;step++){
+					const index=(state.selected+step)%state.satellites.length;
+					if(state.satellites[index].health>0){selectSatellite(index);return;}
+				}
+			});
+			$("pauseButton").addEventListener("click",togglePause);
+			$("restartButton").addEventListener("click",restartGame);
+			ui.satList.addEventListener("click",(event)=>{
+				const button=event.target.closest("[data-sat]");
+				if(button)selectSatellite(Number(button.dataset.sat));
+			});
+			window.addEventListener("keydown",(event)=>{
+				if(event.repeat||event.altKey||event.ctrlKey||event.metaKey)return;
+				if(event.code==="Space") { event.preventDefault();activateShield();return; }
+				if(event.key.toLowerCase()==="p"||event.key==="Escape"){togglePause();return;}
+				if(event.key.toLowerCase()==="r"){restartGame();return;}
+				const number=Number(event.key);
+				if(number>=1&&number<=state.satellites.length)selectSatellite(number-1);
+			});
+			const resizeObserver=new ResizeObserver(resizeCanvas);
+			resizeObserver.observe(arena);
+			resizeCanvas();
+			startLevel(1);
+			state.mode="title";
+			ui.statusText.textContent="System online";
+			ui.arenaMessage.textContent="AWAITING MISSION INITIALIZATION";
+			ui.briefing.innerHTML='<p>Click a satellite or press <span class="key">1</span>–<span class="key">3</span> to select it. Press <span class="key">SPACE</span> when debris nears to raise its shield. Shields regenerate while idle.</p>';
+			setOverlay("Orbital defense system","Protect the network.","Select a satellite, then raise its shield as incoming debris closes in. Keep the orbital network intact through both missions.","Initialize mission",()=>startLevel(1));
+			renderHud();
+			requestAnimationFrame(frame);
+		})();
+	</script>
+</body>
+</html>
